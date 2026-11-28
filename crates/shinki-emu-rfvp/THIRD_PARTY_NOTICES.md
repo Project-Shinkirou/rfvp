@@ -12,7 +12,7 @@
 
 ## ShinkiEMU 与 RoukakuEngine 组件
 
-`shinki-emu-abi`（C ABI v3）与 host-side `shinki-emu-build` 来自 [`Project-Shinkirou/ShinkiEMU@cb8d9dd22d7d0ab129085b324c94d6dc81fa19e3`](https://github.com/Project-Shinkirou/ShinkiEMU/commit/cb8d9dd22d7d0ab129085b324c94d6dc81fa19e3)，采用 MIT OR Apache-2.0。`roukaku-subtitle` 来自 [`Project-Shinkirou/RoukakuEngine@8392cf161800f7684af7704eb95f7a5526d2015d`](https://github.com/Project-Shinkirou/RoukakuEngine/commit/8392cf161800f7684af7704eb95f7a5526d2015d)。manifest 与 `Cargo.lock` 固定这些 git revision。
+`shinki-emu-abi`（C ABI v3）、`shinki-emu-build` 与 `roukaku-libass` 来自 [`Project-Shinkirou/ShinkiEMU-CoreKit@58d00070ebe02030de1cde9e3d91abd696201067`](https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit/commit/58d00070ebe02030de1cde9e3d91abd696201067)，采用 MIT OR Apache-2.0。`roukaku-subtitle` 来自 [`Project-Shinkirou/RoukakuEngine@794891a13f4daae32046871cba5fa4ca3e3b87db`](https://github.com/Project-Shinkirou/RoukakuEngine/commit/794891a13f4daae32046871cba5fa4ca3e3b87db)。manifest 与 `Cargo.lock` 固定这些 Git revision。
 
 ## ASS 字幕依赖
 
@@ -20,7 +20,7 @@
 
 ## Kira 与 CPAL
 
-Kira 0.10.8 来自 [`Project-Shinkirou/kira@d2f10db15d9c451c7b2fd33043ae7732e75bee5d`](https://github.com/Project-Shinkirou/kira/commit/d2f10db15d9c451c7b2fd33043ae7732e75bee5d)，CPAL 0.15.3 经 workspace `[patch.crates-io]` 来自 `Project-Shinkirou/cpal@65ac8a6ac1a635cc26bfc5af331295b052044908`，均按各自上游许可发布，须保留其许可文本。
+Kira 0.10.8 来自 [`Project-Shinkirou/kira@d2f10db15d9c451c7b2fd33043ae7732e75bee5d`](https://github.com/Project-Shinkirou/kira/commit/d2f10db15d9c451c7b2fd33043ae7732e75bee5d)，CPAL 0.15.3 经 workspace `[patch.crates-io]` 来自 `Project-Shinkirou/cpal@ecfda841a9140d60bbec1630d47ca91f1a77b8f3`，均按各自上游许可发布，须保留其许可文本。
 
 ## 系统字体
 

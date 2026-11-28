@@ -1,17 +1,11 @@
 use super::{boundary, failure};
-use shinki_emu_abi::{Bytes, Error, Header, Status, INVALID_ARGUMENT, INVALID_STATE, OK};
+use shinki_emu_abi::{
+    ANDROID_CONTEXT_EXTENSION, ANDROID_CONTEXT_VERSION, AndroidContextV1, Bytes, Error, Header,
+    INVALID_ARGUMENT, INVALID_STATE, OK, Status,
+};
 use std::ffi::c_void;
 
-const ID: &[u8] = b"shinki.emu.android_context";
-const VERSION: u32 = 1;
 const CODE: &str = "RFVP_ANDROID_CONTEXT";
-
-// Layout of the additive ABI v3 table, which postdates the standalone ABI pin.
-#[repr(C)]
-struct AndroidContextV1 {
-    header: Header,
-    initialize: Option<unsafe extern "C" fn(*mut c_void, *mut c_void, *mut Error) -> Status>,
-}
 
 static API: AndroidContextV1 = AndroidContextV1 {
     header: Header::of::<AndroidContextV1>(),
@@ -19,7 +13,8 @@ static API: AndroidContextV1 = AndroidContextV1 {
 };
 
 pub(super) unsafe fn extension(name: Bytes, version: u32) -> Option<*const c_void> {
-    (version == VERSION && unsafe { name.as_slice(ID.len()) } == Ok(ID))
+    let id = ANDROID_CONTEXT_EXTENSION;
+    (version == ANDROID_CONTEXT_VERSION && unsafe { name.as_slice(id.len()) } == Ok(id))
         .then_some((&raw const API).cast())
 }
 
@@ -61,7 +56,16 @@ mod tests {
         assert_eq!(unsafe { super::super::shinki_emu_query(ABI_VERSION, &mut core) }, OK);
         let core = unsafe { &*core };
         let mut table = ptr::null();
-        assert_eq!(unsafe { core.extension.unwrap()(Bytes::new(ID), VERSION, &mut table) }, OK);
+        assert_eq!(
+            unsafe {
+                core.extension.unwrap()(
+                    Bytes::new(ANDROID_CONTEXT_EXTENSION),
+                    ANDROID_CONTEXT_VERSION,
+                    &mut table,
+                )
+            },
+            OK,
+        );
         let context = unsafe { &*table.cast::<AndroidContextV1>() };
         let mut error = Error::default();
         assert_eq!(

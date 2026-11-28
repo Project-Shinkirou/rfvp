@@ -10,10 +10,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if manifest.target.ends_with("-apple-darwin") {
         println!("cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/libshinki_emu_rfvp.dylib");
     }
+    if manifest.target.ends_with("-apple-ios") || manifest.target.ends_with("-apple-ios-sim") {
+        println!("cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/rfvp.framework/rfvp");
+    }
     for path in [
         "LICENSE",
         "crates/shinki-emu-rfvp/THIRD_PARTY_NOTICES.md",
         "crates/shinki-emu-rfvp/MODIFICATIONS.md",
+        "crates/na_mpeg2_decoder/NOTICE.md",
+        "crates/na_mpeg2_decoder/LICENSE-LGPL-2.1",
+        "crates/na_mpeg2_decoder/LICENSE-MPL-2.0",
+        "crates/na_wmv_player/NOTICE.md",
+        "crates/na_wmv_player/LICENSE-LGPL-2.1",
+        "crates/na_wmv_player/LICENSE-MPL-2.0",
     ] {
         manifest.licenses.push(BuildAsset {
             source: root.join(path),

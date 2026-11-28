@@ -20,4 +20,8 @@ exclude = ["platform/psp/patches"]
 # psp with its per-allocation kernel allocator made optional; see platform/psp/patches/README.md.
 [patch.crates-io]
 psp = { path = "platform/psp/patches/psp" }
-cpal = { git = "https://github.com/Project-Shinkirou/cpal.git", rev = "65ac8a6ac1a635cc26bfc5af331295b052044908" }
+cpal = { git = "https://github.com/Project-Shinkirou/cpal.git", rev = "ecfda841a9140d60bbec1630d47ca91f1a77b8f3" }
+
+# The adapter uses the same pinned libass build and native notices as CoreKit.
+[patch."https://github.com/Project-Shinkirou/RoukakuEngine"]
+roukaku-libass = { git = "https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit", rev = "58d00070ebe02030de1cde9e3d91abd696201067" }

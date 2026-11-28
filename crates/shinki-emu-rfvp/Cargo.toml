@@ -2,7 +2,7 @@
 name = "shinki-emu-rfvp"
 version = "0.6.0"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.99"
 license = "MPL-2.0"
 build = "build.rs"
 
@@ -17,15 +17,19 @@ dynamic-plugin-export = ["shinki-emu-abi/diagnostic-bridge"]
 
 [dependencies]
 rfvp = { path = "../rfvp", default-features = false, features = ["embedded", "runtime-core-deps", "audio", "mp4", "native-video", "random", "uuid-support", "image-formats", "bevy-utils", "fontdue-compat", "cursor-ani", "zlib-flate2", "logging"] }
-shinki-emu-abi = { git = "https://github.com/Project-Shinkirou/ShinkiEMU", rev = "67f9c7cdd7a47de1fce75763aede958678c46d98" }
+shinki-emu-abi = { git = "https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit", rev = "58d00070ebe02030de1cde9e3d91abd696201067" }
 anyhow = "1"
 parking_lot = "0.12"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rfvp = { path = "../rfvp", default-features = false, features = ["gpu-render"] }
 
+[target.'cfg(target_os = "android")'.dependencies]
+# Keep Oboe on the same NDK C++ runtime as the host.
+oboe = { version = "=0.6.1", features = ["shared-stdcxx"] }
+
 [build-dependencies]
-shinki-emu-build = { git = "https://github.com/Project-Shinkirou/ShinkiEMU", rev = "9cd899babbb54cbc84c3e9fbddfe192c2f9200c8" }
+shinki-emu-build = { git = "https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit", rev = "58d00070ebe02030de1cde9e3d91abd696201067" }
 
 [package.metadata.shinki]
 upstream = "https://github.com/xmoezzz/rfvp"
