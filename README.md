@@ -194,10 +194,10 @@ This project is licensed under the MPL-2.0 License. See the [LICENSE](LICENSE) f
 ### ShinkiEMU adapter
 
 `crates/shinki-emu-rfvp` embeds the native RFVP runtime through ShinkiEMU C ABI v3.
-From the ShinkiEMU checkout, run:
+From this fork, run the owning producer recipe:
 
 ```sh
-cargo xtask build --target x86_64-pc-windows-msvc --core rfvp --release
+python -B .shinki/core-ci.py --target x86_64-pc-windows-msvc --mode standalone --out .work/native-report
 ```
 
 The adapter's `build.rs` records its ABI, target, profile and license inputs in
@@ -207,3 +207,5 @@ See [modifications](crates/shinki-emu-rfvp/MODIFICATIONS.md) and
 [third-party notices](crates/shinki-emu-rfvp/THIRD_PARTY_NOTICES.md) for source pins,
 native prerequisites and distribution terms. The upstream platform table above
 describes RFVP itself, not the standalone ShinkiEMU adapter.
+
+Framework staging uses the tracked [release attribution](.shinki/release-attribution.json). It preserves the existing Manager upstream pin and sequence without reserving a Git tag.

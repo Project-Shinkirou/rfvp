@@ -1,0 +1,10 @@
+{
+  "adapter_branch": "fix/sakura-font",
+  "release_sequence": 4,
+  "upstream_identity": {
+    "repo": "https://github.com/xmoezzz/rfvp",
+    "ref_kind": "tag",
+    "ref_name": "0.7.0",
+    "commit": "99435f22e94eaec27c0c1b9f22cc2a6b1910d7d1"
+  }
+}
