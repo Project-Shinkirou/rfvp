@@ -5324,7 +5324,7 @@ dependencies = [
 [[package]]
 name = "roukaku-libass"
 version = "0.1.0"
-source = "git+https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit?rev=58d00070ebe02030de1cde9e3d91abd696201067#58d00070ebe02030de1cde9e3d91abd696201067"
+source = "git+https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit?rev=6d6aebb00e9d8e8dc6dc69730e689aef47c9709f#6d6aebb00e9d8e8dc6dc69730e689aef47c9709f"
 dependencies = [
  "anyhow",
  "pkg-config",
@@ -5712,7 +5712,7 @@ dependencies = [
 [[package]]
 name = "shinki-emu-abi"
 version = "0.1.0"
-source = "git+https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit?rev=58d00070ebe02030de1cde9e3d91abd696201067#58d00070ebe02030de1cde9e3d91abd696201067"
+source = "git+https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit?rev=6d6aebb00e9d8e8dc6dc69730e689aef47c9709f#6d6aebb00e9d8e8dc6dc69730e689aef47c9709f"
 dependencies = [
  "tracing",
  "tracing-log",
@@ -5722,7 +5722,7 @@ dependencies = [
 [[package]]
 name = "shinki-emu-build"
 version = "0.1.0"
-source = "git+https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit?rev=58d00070ebe02030de1cde9e3d91abd696201067#58d00070ebe02030de1cde9e3d91abd696201067"
+source = "git+https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit?rev=6d6aebb00e9d8e8dc6dc69730e689aef47c9709f#6d6aebb00e9d8e8dc6dc69730e689aef47c9709f"
 dependencies = [
  "anyhow",
  "cc",

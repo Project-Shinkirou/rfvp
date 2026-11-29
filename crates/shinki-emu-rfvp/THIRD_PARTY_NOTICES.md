@@ -12,7 +12,7 @@
 
 ## ShinkiEMU 与 RoukakuEngine 组件
 
-`shinki-emu-abi`（C ABI v3）、`shinki-emu-build` 与 `roukaku-libass` 来自 [`Project-Shinkirou/ShinkiEMU-CoreKit@58d00070ebe02030de1cde9e3d91abd696201067`](https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit/commit/58d00070ebe02030de1cde9e3d91abd696201067)，采用 MIT OR Apache-2.0。`roukaku-subtitle` 来自 [`Project-Shinkirou/RoukakuEngine@794891a13f4daae32046871cba5fa4ca3e3b87db`](https://github.com/Project-Shinkirou/RoukakuEngine/commit/794891a13f4daae32046871cba5fa4ca3e3b87db)。manifest 与 `Cargo.lock` 固定这些 Git revision。
+`shinki-emu-abi`（C ABI v3）、`shinki-emu-build` 与 `roukaku-libass` 来自 [`Project-Shinkirou/ShinkiEMU-CoreKit@6d6aebb00e9d8e8dc6dc69730e689aef47c9709f`](https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit/commit/6d6aebb00e9d8e8dc6dc69730e689aef47c9709f)，采用 MIT OR Apache-2.0。`roukaku-subtitle` 来自 [`Project-Shinkirou/RoukakuEngine@794891a13f4daae32046871cba5fa4ca3e3b87db`](https://github.com/Project-Shinkirou/RoukakuEngine/commit/794891a13f4daae32046871cba5fa4ca3e3b87db)。manifest 与 `Cargo.lock` 固定这些 Git revision。
 
 ## ASS 字幕依赖
 
