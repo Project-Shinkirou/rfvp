@@ -27,7 +27,7 @@ ROWS = {
     "x86_64-apple-ios": ("macos-15-intel", "signed-input"),
 }
 LINUX_PACKAGES = (
-    "build-essential", "cmake", "ninja-build", "pkg-config", "unzip", "patchelf",
+    "build-essential", "cmake", "ninja-build", "pkg-config", "nasm", "unzip", "patchelf",
     "autoconf", "autoconf-archive", "automake", "libtool-bin",
     "libasound2-dev", "libglib2.0-dev", "libxkbcommon-dev", "libwayland-dev",
     "libgstreamer1.0-dev", "libgstreamer-plugins-base1.0-dev", "gstreamer1.0-tools",
