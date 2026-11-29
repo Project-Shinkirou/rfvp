@@ -143,7 +143,7 @@ def apple_environment(target, env):
         env["IPHONEOS_DEPLOYMENT_TARGET"] = "16.0"
     run("xcrun", "--sdk", sdk, "--show-sdk-path", env=env)
     if os.environ.get("GITHUB_ACTIONS") == "true":
-        missing = [name for tool, name in (("pkg-config", "pkgconf"), ("cmake", "cmake"), ("ninja", "ninja"))
+        missing = [name for tool, name in (("pkg-config", "pkgconf"), ("cmake", "cmake"), ("ninja", "ninja"), ("nasm", "nasm"))
                    if not shutil.which(tool)]
         if missing:
             run("brew", "install", *missing, env=env)
