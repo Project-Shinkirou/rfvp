@@ -28,6 +28,7 @@ ROWS = {
 }
 LINUX_PACKAGES = (
     "build-essential", "cmake", "ninja-build", "pkg-config", "unzip", "patchelf",
+    "autoconf", "autoconf-archive", "automake", "libtool-bin",
     "libasound2-dev", "libglib2.0-dev", "libxkbcommon-dev", "libwayland-dev",
     "libgstreamer1.0-dev", "libgstreamer-plugins-base1.0-dev", "gstreamer1.0-tools",
     "gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good",
