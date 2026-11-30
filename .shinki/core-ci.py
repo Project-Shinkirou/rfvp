@@ -55,10 +55,10 @@ def plan(target, attribution):
         if (set(identity) != {"adapter_branch", "upstream_identity", "release_sequence"}
                 or identity["upstream_identity"] != upstream
                 or os.environ.get("GITHUB_REF_TYPE") != "branch"
-                or identity["adapter_branch"] != os.environ.get("GITHUB_REF_NAME")
+                or os.environ.get("GITHUB_REF_NAME") != "shinki"
                 or type(identity["release_sequence"]) is not int
                 or not 1 <= identity["release_sequence"] <= 9_007_199_254_740_991):
-            raise SystemExit("attribution must identify this branch, RFVP 0.7.0 and a reviewed allocation")
+            raise SystemExit("dispatch staging on shinki with RFVP 0.7.0 attribution and a reviewed allocation")
     matrix = {"include": [{"target": triple, "runner": runner, "mode": mode}
                           for triple, (runner, mode) in ROWS.items() if target in (None, triple)]}
     append("GITHUB_OUTPUT", f"matrix={json.dumps(matrix, separators=(',', ':'))}")

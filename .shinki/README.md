@@ -22,6 +22,6 @@ To prepare, run adapter regressions, and capture the one successful Cargo build 
 python .shinki/core-ci.py --target x86_64-unknown-linux-gnu --mode standalone --out ../rfvp-build-input
 ```
 
-The **ShinkiEMU RFVP core** workflow normally builds and verifies the real native and license closure without creating a release identity. A manual dispatch can narrow to one Rust target. To stage a standalone ZIP or an unsigned iOS input, dispatch on the reviewed adapter branch and specify a tracked attribution JSON containing `adapter_branch`, `upstream_identity` (exactly the object in `source.json`), and the release owner's reviewed `release_sequence`. `source.json` records provenance only; it is not a staging attribution or a sequence allocation. The reusable CoreKit workflow verifies staged bytes and does not upload public artifacts.
+The **ShinkiEMU RFVP core** workflow normally builds and verifies the real native and license closure without creating a release identity. To stage a standalone ZIP or an unsigned iOS input, dispatch on `shinki` with the tracked attribution JSON. Its `adapter_branch` records release provenance, not the dispatch ref. `upstream_identity` must match `source.json`, and the release owner reviews `release_sequence`. The reusable CoreKit workflow verifies staged bytes and does not upload public artifacts.
 
 See the adapter's [third-party notices](../crates/shinki-emu-rfvp/THIRD_PARTY_NOTICES.md) for native-code, font, and decoder licensing. This CI migration does not approve redistribution of those materials.

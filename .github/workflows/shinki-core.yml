@@ -1,7 +1,10 @@
 name: ShinkiEMU RFVP core
 
 on:
+  push:
+    branches: [shinki]
   pull_request:
+    branches: [shinki]
     paths:
       - '.github/workflows/shinki-core.yml'
       - '.shinki/**'
