@@ -1,6 +1,6 @@
 {
-  "adapter_branch": "fix/sakura-font",
-  "release_sequence": 4,
+  "adapter_branch": "shinki",
+  "release_sequence": 5,
   "upstream_identity": {
     "repo": "https://github.com/xmoezzz/rfvp",
     "ref_kind": "tag",

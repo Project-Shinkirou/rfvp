@@ -5749,6 +5749,7 @@ dependencies = [
  "oboe",
  "parking_lot",
  "rfvp",
+ "serde_json",
  "shinki-emu-abi",
  "shinki-emu-build",
 ]

@@ -52,13 +52,14 @@ def plan(target, attribution):
                        cwd=ROOT, stdout=subprocess.DEVNULL, check=True)
         identity = json.loads(source.read_text(encoding="utf-8"))
         upstream = json.loads((ROOT / ".shinki/source.json").read_text(encoding="utf-8"))["upstream_identity"]
+        ref_name = os.environ.get("GITHUB_REF_NAME", "")
         if (set(identity) != {"adapter_branch", "upstream_identity", "release_sequence"}
                 or identity["upstream_identity"] != upstream
                 or os.environ.get("GITHUB_REF_TYPE") != "branch"
-                or os.environ.get("GITHUB_REF_NAME") != "shinki"
+                or not (ref_name == "shinki" or ref_name.startswith("candidate/"))
                 or type(identity["release_sequence"]) is not int
                 or not 1 <= identity["release_sequence"] <= 9_007_199_254_740_991):
-            raise SystemExit("dispatch staging on shinki with RFVP 0.7.0 attribution and a reviewed allocation")
+            raise SystemExit("dispatch staging on shinki or a candidate branch with RFVP 0.7.0 attribution")
     matrix = {"include": [{"target": triple, "runner": runner, "mode": mode}
                           for triple, (runner, mode) in ROWS.items() if target in (None, triple)]}
     append("GITHUB_OUTPUT", f"matrix={json.dumps(matrix, separators=(',', ':'))}")

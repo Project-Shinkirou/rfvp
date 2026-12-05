@@ -552,6 +552,65 @@ mod tests {
     use std::sync::atomic::AtomicU32;
     use std::time::{Duration, Instant};
 
+    #[test]
+    fn standalone_runtime_matches_the_native_abi() {
+        let runtime: serde_json::Value =
+            serde_json::from_str(include_str!("../../../.shinki/runtime.json")).unwrap();
+        assert_eq!(runtime["android_context"], "required");
+        let mut api = std::ptr::null();
+        assert_eq!(unsafe { shinki_emu_query(ABI_VERSION, &mut api) }, OK);
+        assert!(!api.is_null());
+        let api = unsafe { &*api };
+        let mut extension = std::ptr::null();
+        for name in [
+            b"shinki.emu.multi_core".as_slice(),
+            b"shinki.emu.android_context".as_slice(),
+        ] {
+            let status = unsafe { api.extension.unwrap()(Bytes::new(name), 1, &mut extension) };
+            if name == b"shinki.emu.android_context"
+                && cfg!(all(target_os = "android", feature = "dynamic-plugin-export"))
+            {
+                assert_eq!(status, OK);
+                assert!(!extension.is_null());
+            } else {
+                assert_eq!(status, UNSUPPORTED);
+                assert!(extension.is_null());
+            }
+        }
+
+        unsafe extern "C" fn emit(_: *mut c_void, _: *const LogRecord) {}
+        unsafe extern "C" fn flush(_: *mut c_void) {}
+        let diagnostics = Diagnostics {
+            header: Header::of::<Diagnostics>(),
+            context: std::ptr::null_mut(),
+            emit: Some(emit),
+            flush: Some(flush),
+        };
+        let status = unsafe { api.initialize.unwrap()(&diagnostics, std::ptr::null_mut()) };
+        let descriptor = if cfg!(all(target_os = "android", feature = "dynamic-plugin-export")) {
+            assert_eq!(status, INVALID_STATE);
+            // Android cannot call describe until a real JavaVM/Application pair is bound.
+            config::descriptor()
+        } else {
+            assert_eq!(status, OK);
+            let mut descriptor = std::mem::MaybeUninit::uninit();
+            assert_eq!(
+                unsafe { api.describe.unwrap()(descriptor.as_mut_ptr(), std::ptr::null_mut()) },
+                OK,
+            );
+            unsafe { descriptor.assume_init() }
+        };
+        let text = |value: Bytes| unsafe { value.text(256).unwrap() };
+        assert_eq!(runtime["display_name"], text(descriptor.display_name));
+        assert_eq!(
+            runtime["implementations"],
+            serde_json::json!([{
+                "plugin_id": text(descriptor.plugin_id),
+                "family_id": text(descriptor.family_id),
+            }]),
+        );
+    }
+
     struct NoHost;
     impl Platform for NoHost {
         fn window_mode(&self, _: i32, _: (u32, u32), _: u64) -> anyhow::Result<()> {

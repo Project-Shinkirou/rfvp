@@ -1,0 +1,7 @@
+{
+  "display_name": "RFVP",
+  "android_context": "required",
+  "implementations": [
+    { "plugin_id": "rfvp", "family_id": "fvp" }
+  ]
+}
