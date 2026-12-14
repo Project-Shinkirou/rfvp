@@ -20,7 +20,7 @@
 
 ## Kira 与 CPAL
 
-Kira 0.10.8 来自 [`Project-Shinkirou/kira@d2f10db15d9c451c7b2fd33043ae7732e75bee5d`](https://github.com/Project-Shinkirou/kira/commit/d2f10db15d9c451c7b2fd33043ae7732e75bee5d)，CPAL 0.15.3 来自 crates.io，均按各自上游许可发布，须保留其许可文本。
+Kira 0.10.8（MIT OR Apache-2.0）与 CPAL 0.15.3（Apache-2.0）均来自 crates.io。
 
 ## 系统字体
 

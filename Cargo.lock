@@ -3272,7 +3272,8 @@ dependencies = [
 [[package]]
 name = "kira"
 version = "0.10.8"
-source = "git+https://github.com/Project-Shinkirou/kira.git?rev=d2f10db15d9c451c7b2fd33043ae7732e75bee5d#d2f10db15d9c451c7b2fd33043ae7732e75bee5d"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e7f96b236a2d8b1ecebcd0e4e81462405392699e261f852cf930ea150f15abd"
 dependencies = [
  "atomic-arena",
  "cpal",

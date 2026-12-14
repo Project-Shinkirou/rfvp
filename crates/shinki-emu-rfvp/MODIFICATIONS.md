@@ -9,12 +9,12 @@
 - 适配提交合并了此前的 C ABI v3 移植、原偏移翻译表、movie/BGM ASS 字幕、读档 epoch 修复、ABI pin 与 plugin ID 更名；合并前的历史保留在 [`1e947a5ccbd2c7a698bd30d48347454ef1b908a9`](https://github.com/Project-Shinkirou/rfvp/commit/1e947a5ccbd2c7a698bd30d48347454ef1b908a9) 等旧引用中，旧 tree 不代表当前构建源码。
 - 适配包为 `crates/shinki-emu-rfvp`（package `shinki-emu-rfvp`，lib `shinki_emu_rfvp`），是 ShinkiEMU 唯一的 RFVP 适配。
 - 适配包的 ABI v3 与构建辅助来自 `Project-Shinkirou/ShinkiEMU-CoreKit@6d6aebb00e9d8e8dc6dc69730e689aef47c9709f`。`roukaku-subtitle` 固定在 `Project-Shinkirou/RoukakuEngine@794891a13f4daae32046871cba5fa4ca3e3b87db`，使用同一 CoreKit 版本的 `roukaku-libass` 构建。
-- Kira 运行层保持 0.10.8，固定 [`Project-Shinkirou/kira@d2f10db15d9c451c7b2fd33043ae7732e75bee5d`](https://github.com/Project-Shinkirou/kira/commit/d2f10db15d9c451c7b2fd33043ae7732e75bee5d)。CPAL 0.15.3 改用 crates.io 版本，不改 mixer 运行实现。
+- 使用上游 crates.io Kira 0.10.8 和 CPAL 0.15.3。
 
 ## 适配内容
 
 - `crates/shinki-emu-rfvp`：C ABI v3 函数表、typed 配置、探测、输入映射、平台服务与 CPU lease 包装。描述符声明 `display_name=RFVP`、`family_name=FVP`、`CAP_CPU_SURFACE | CAP_RENDER_EXTENT`；`SessionState.flags=0`；无 module-owner 扩展，OpenRequest 的该字段须为 null。`dynamic-plugin-export` 导出 `shinki_emu_query` 并启用 `shinki-emu-abi` 诊断桥；不启用时为静态注册，不安装第二个 logger。
-- `crates/rfvp`：新增 `embedded` 与 `subtitles` feature；`app/embedded.rs`、`app/embedded/session.rs` 提供原生 owner 会话；`app/presentation.rs` 与 `render_target.rs` 提供完整帧离屏目标；`script/translation.rs` 与 `parser.rs` 的原偏移翻译表；`subtitles.rs` 及 videoplayer、BGM 时钟接入；VM worker 取消与 join、音频暂停、关闭顺序修复；`legacy_save_load_ui`、`exit_confirm_ui` 的合成调整。`flate2` 放开 `=1.0.28` 精确锁定。
+- `crates/rfvp`：新增 `embedded` 与 `subtitles` feature；`app/embedded.rs`、`app/embedded/session.rs` 提供原生 owner 会话；`app/presentation.rs` 与 `render_target.rs` 提供完整帧离屏目标；`script/translation.rs` 与 `parser.rs` 的原偏移翻译表；`subtitles.rs` 及 videoplayer、BGM 时钟接入；VM worker 取消与 join、关闭顺序修复；`legacy_save_load_ui`、`exit_confirm_ui` 的合成调整。`flate2` 放开 `=1.0.28` 精确锁定。
 - `crates/rfvp/tests/localization_resources.rs`：翻译表与字幕映射的纯逻辑测试；`README.md` 增加翻译表、字幕映射与渲染尺寸说明。
 
 ## 所有权与完整帧
@@ -37,11 +37,11 @@ App、调度、VM、资源、renderer、游戏 UI、音视频与保存继续由 
 
 暂停停止原生推进并暂停原 Kira mixer，恢复移动电影时钟原点，不补跑等待时长。WindowMode、F11 和指针位置/显隐经 typed 平台服务执行并反馈结果；等待期间保留最后一帧，取消独立唤醒平台服务。无窗口 Host 必须明确拒绝窗口请求。本核心不新增文字 Hook。
 
-原 VM worker 增加指令边界取消和显式 join；原生读档成功递增 context epoch 并向 Host invalidation 发布，取消旧平台请求和未完成回读；shutdown 设置取消标志之前记录原取消状态，避免清理过程吞掉真实请求失败。新 App 清空上一会话的 legacy 配置、文字历史、角色表和 UI 请求。关闭停止回读、VM、电影、原设备 watcher 和全部 streaming decoder，再调用原 RFVG 保存；即使关闭出错也完成 worker 回收。库不卸载，下一次启动重建会话资源。未改原生 VM、renderer、音视频或存档格式。
+原 VM worker 增加指令边界取消和显式 join；原生读档成功递增 context epoch 并向 Host invalidation 发布，取消旧平台请求和未完成回读；shutdown 设置取消标志之前记录原取消状态，避免清理过程吞掉真实请求失败。新 App 清空上一会话的 legacy 配置、文字历史、角色表和 UI 请求。关闭时停止回读、VM 和电影，释放音频管理器，再调用原 RFVG 保存。库不卸载，下一次启动重建会话资源。未改原生 VM、renderer、音视频或存档格式。
 
 游戏自身结束会话有两条原生路径：脚本 `ExitMode(3)` 指定的上下文执行结束；或在 `ExitMode(1)`（默认）下确认退出，来源包括 `ExitDialog` 与内置退出确认框。原 App 在这两种情况下让 `try_host_step` 返回 true。owner 线程收到后立即发布 `SESSION_FINISHED`（flags 为 0），不再发起本帧的窗口模式或指针请求，随后沿正常关闭顺序停止 VM、媒体与音频并保存 RFVG。单个脚本线程返回不算游戏退出。Finished 之后 Host 仍在途的输入和暂停请求直接丢弃并返回成功，`close` 照常回收 worker。嵌入构建中遇到未知 opcode 时报告 VM 失败，不再调用 `process::exit` 结束宿主进程。
 
-Kira 的 DecoderOwner 独立于播放 handle；handle Drop 语义不变，Sound Drop 只发取消，不在设备 callback join。CPAL watcher 的启动握手、失败路径、唤醒与 join 在同版本 fork 修复；不替换 mixer/decoder/device。
+窗口切换不再额外冻结音频和电影播放时钟。音频设备和解码线程由 Kira 管理。
 
 ## 测试与验收
 

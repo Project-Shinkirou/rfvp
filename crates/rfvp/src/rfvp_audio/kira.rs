@@ -57,10 +57,8 @@ struct Channel {
 }
 
 pub struct KiraBackend {
-    manager: Mutex<KiraAudioManager>,
+    manager: Mutex<Option<KiraAudioManager>>,
     channels: Mutex<HashMap<u32, Channel>>,
-    #[cfg(not(target_arch = "wasm32"))]
-    decoder_owner: Mutex<kira::sound::streaming::DecoderOwner>,
 }
 
 impl KiraBackend {
@@ -80,10 +78,8 @@ impl KiraBackend {
         };
         let manager = KiraAudioManager::new(settings).expect("failed to create Kira AudioManager");
         Self {
-            manager: Mutex::new(manager),
+            manager: Mutex::new(Some(manager)),
             channels: Mutex::new(HashMap::new()),
-            #[cfg(not(target_arch = "wasm32"))]
-            decoder_owner: Mutex::new(kira::sound::streaming::DecoderOwner::new()),
         }
     }
 
@@ -125,36 +121,10 @@ fn streaming_data(source: &SoundSource, vfs: &Vfs) -> Result<StreamingSoundData<
 }
 
 impl AudioBackend for KiraBackend {
-    #[cfg(not(target_arch = "wasm32"))]
     fn shutdown(&self) -> Result<()> {
-        let device = self.manager.lock().unwrap_or_else(|poison| poison.into_inner())
-            .backend_mut().stop_and_join();
-        let decoders = self.decoder_owner.lock().unwrap_or_else(|poison| poison.into_inner())
-            .stop_and_join();
-        anyhow::ensure!(device.is_ok(), "RFVP_AUDIO_DEVICE_WORKER_PANICKED");
-        anyhow::ensure!(decoders.is_ok(), "RFVP_AUDIO_DECODER_WORKER_PANICKED");
-        Ok(())
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn set_paused(&self, paused: bool) -> Result<()> {
-        self.manager.lock().unwrap_or_else(|poison| poison.into_inner())
-            .backend_mut().set_suspended(paused);
-        Ok(())
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn set_paused(&self, paused: bool) -> Result<()> {
-        let tween = kira::Tween { duration: std::time::Duration::ZERO, ..Default::default() };
-        for channel in self.channels().values_mut() {
-            if let Some(handle) = channel.handle.as_mut() {
-                if paused {
-                    handle.pause(tween);
-                } else {
-                    handle.resume(tween);
-                }
-            }
-        }
+        let manager = self.manager.lock().unwrap_or_else(|poison| poison.into_inner()).take();
+        self.channels().clear();
+        drop(manager);
         Ok(())
     }
 
@@ -201,11 +171,12 @@ impl AudioBackend for KiraBackend {
             if params.repeat {
                 sound = sound.loop_region(Region::default());
             }
-            let mut owner = self.decoder_owner.lock().unwrap_or_else(|poison| poison.into_inner());
             self.manager
                 .lock()
                 .unwrap_or_else(|poison| poison.into_inner())
-                .play(sound.with_decoder_owner(&mut owner))
+                .as_mut()
+                .ok_or_else(|| anyhow!("audio manager closed"))?
+                .play(sound)
                 .map_err(|err| anyhow!("play audio stream {}: {err:?}", id.0))?
         };
 
@@ -221,6 +192,8 @@ impl AudioBackend for KiraBackend {
             self.manager
                 .lock()
                 .unwrap_or_else(|poison| poison.into_inner())
+                .as_mut()
+                .ok_or_else(|| anyhow!("audio manager closed"))?
                 .play(loaded.with_settings(settings))
                 .map_err(|err| anyhow!("play audio stream {}: {err:?}", id.0))?
         };
@@ -266,11 +239,9 @@ impl AudioBackend for KiraBackend {
     }
 
     fn set_master_volume(&self, volume: f32) {
-        self.manager
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-            .main_track()
-            .set_volume(decibels(volume), kira::Tween::default());
+        if let Some(manager) = self.manager.lock().unwrap_or_else(|poison| poison.into_inner()).as_mut() {
+            manager.main_track().set_volume(decibels(volume), kira::Tween::default());
+        }
     }
 }
 

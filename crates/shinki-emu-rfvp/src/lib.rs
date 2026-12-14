@@ -264,7 +264,6 @@ unsafe extern "C" fn open(
             config.font_path,
             config.subtitle_map,
             platform.clone(),
-            request.window.suspended != 0,
         ) {
             Ok(native) => native,
             Err(_) if platform.is_cancelled() => {
@@ -336,7 +335,7 @@ unsafe extern "C" fn input(
             .frame
             .as_ref()
             .map_or(0, |frame| frame.generation);
-        let (native, suspended) = match unsafe { input::translate(events, handle.epoch, newest) } {
+        let native = match unsafe { input::translate(events, handle.epoch, newest) } {
             Ok(inputs) => inputs,
             Err(status) => {
                 return Ok(failure(
@@ -347,8 +346,8 @@ unsafe extern "C" fn input(
                 ))
             }
         };
-        if !native.is_empty() || suspended.is_some() {
-            handle.native.input(native, suspended)?;
+        if !native.is_empty() {
+            handle.native.input(native)?;
         }
         Ok(OK)
     });
@@ -359,26 +358,14 @@ unsafe extern "C" fn input(
     }
     status
 }
-unsafe extern "C" fn control(session: Session, operation: u32, error: *mut Error) -> Status {
+unsafe extern "C" fn control(session: Session, _operation: u32, error: *mut Error) -> Status {
     let status = boundary(error, "RFVP_CONTROL_FAILED", || {
         let handle = unsafe { handle(session)? };
         anyhow::ensure!(
             !handle.poisoned.load(Ordering::Acquire),
             "RFVP_SESSION_POISONED"
         );
-        match operation {
-            CONTROL_PAUSE => handle.native.set_paused(true)?,
-            CONTROL_RESUME => handle.native.set_paused(false)?,
-            _ => {
-                return Ok(failure(
-                    error,
-                    UNSUPPORTED,
-                    "RFVP_CONTROL_UNSUPPORTED",
-                    "unsupported session control",
-                ))
-            }
-        }
-        Ok(OK)
+        Ok(failure(error, UNSUPPORTED, "RFVP_CONTROL_UNSUPPORTED", "unsupported session control"))
     });
     if status == PANICKED {
         if let Ok(handle) = unsafe { handle(session) } {
@@ -399,7 +386,6 @@ unsafe extern "C" fn state(
         let snapshot = handle.native.snapshot();
         let mut state = match snapshot.state {
             RunState::Running => SESSION_RUNNING,
-            RunState::Paused => SESSION_PAUSED,
             RunState::Waiting => SESSION_WAITING,
             RunState::Failed => SESSION_FAILED,
             RunState::Finished => SESSION_FINISHED,
@@ -651,9 +637,6 @@ mod tests {
             self.steps += 1;
             Ok(self.steps >= 3)
         }
-        fn set_paused(&mut self, _: bool) -> anyhow::Result<()> {
-            Ok(())
-        }
         fn input(&mut self, _: &Input) {}
         fn begin_capture(&mut self) -> anyhow::Result<()> {
             Ok(())
@@ -680,7 +663,6 @@ mod tests {
                 })
             },
             Arc::new(NoHost),
-            false,
         )
         .unwrap();
         assert!(ACTIVE
@@ -722,7 +704,7 @@ mod tests {
         };
         assert_eq!((state.state, state.flags), (SESSION_FINISHED, 0));
 
-        // Host input and pause requests still in flight are accepted, not errors.
+        // Host input requests still in flight are accepted, not errors.
         let mut error = Error::default();
         let key = InputEvent {
             kind: INPUT_KEY,
@@ -748,7 +730,7 @@ mod tests {
         );
         assert_eq!(
             unsafe { api.control.unwrap()(session, CONTROL_PAUSE, &mut error) },
-            OK
+            UNSUPPORTED
         );
         assert_eq!(read_state().state, SESSION_FINISHED);
 

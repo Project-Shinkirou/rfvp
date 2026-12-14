@@ -13,7 +13,7 @@ pub struct Frame {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum RunState { Running, Paused, Waiting, Finished, Failed }
+pub enum RunState { Running, Waiting, Finished, Failed }
 
 pub struct Snapshot {
     pub state: RunState,
@@ -22,7 +22,7 @@ pub struct Snapshot {
     pub frame: Option<Arc<Frame>>,
 }
 
-enum Command { Input { events: Vec<Input>, suspended: Option<bool> }, Pause(bool) }
+type Command = Vec<Input>;
 
 pub struct PointerRequest {
     pub position: Option<(i32, i32)>,
@@ -47,7 +47,6 @@ pub trait Endpoint {
     fn take_pointer(&mut self) -> Option<PointerRequest>;
     /// Advances one native frame. `true` means the game itself ended the session.
     fn step(&mut self, elapsed: Duration) -> Result<bool>;
-    fn set_paused(&mut self, paused: bool) -> Result<()>;
     fn input(&mut self, input: &Input);
     fn begin_capture(&mut self) -> Result<()>;
     fn poll_capture(&mut self, pixels: &mut Vec<u8>) -> Result<bool>;
@@ -70,14 +69,14 @@ pub struct NativeSession {
 
 impl NativeSession {
     pub fn open(root: String, nls: Nls, render_extent: (u32, u32), font_path: String, subtitle_map: String,
-        platform: Arc<dyn Platform>, initially_suspended: bool) -> Result<Self> {
+        platform: Arc<dyn Platform>) -> Result<Self> {
         Self::open_endpoint(move |cancellation| EmbeddedApp::open(&root, nls, render_extent, &font_path,
-            &subtitle_map, cancellation), platform, initially_suspended)
+            &subtitle_map, cancellation), platform)
     }
 
     /// Runs `open` and every later endpoint call on the private `rfvp-embedded` worker.
     pub fn open_endpoint<E: Endpoint + 'static>(open: impl FnOnce(Arc<AtomicBool>) -> Result<E> + Send + 'static,
-        platform: Arc<dyn Platform>, initially_suspended: bool) -> Result<Self> {
+        platform: Arc<dyn Platform>) -> Result<Self> {
         let (commands, receiver) = mpsc::sync_channel(256);
         let (startup_tx, startup_rx) = mpsc::sync_channel(1);
         let cancellation = Arc::new(AtomicBool::new(platform.is_cancelled()));
@@ -99,10 +98,6 @@ impl NativeSession {
                     };
                     let logical = app.logical_size();
                     let raster = app.raster_size();
-                    if initially_suspended {
-                        app.set_paused(true)?;
-                        worker_snapshot.lock().state = RunState::Paused;
-                    }
                     let _ = startup_tx.send(Ok((logical, raster)));
                     let mut pool: [Arc<Frame>; 3] = std::array::from_fn(|_| Arc::new(Frame {
                         pixels: Vec::with_capacity(raster.0 as usize * raster.1 as usize * 4),
@@ -110,9 +105,6 @@ impl NativeSession {
                     }));
                     let mut capture: Option<usize> = None;
                     let mut generation = 0u64;
-                    let mut suspended = initially_suspended;
-                    let mut manual_pause = false;
-                    let mut paused = suspended;
                     let origin = Instant::now();
                     let mut previous = origin;
                     let mut deadline = origin;
@@ -128,22 +120,8 @@ impl NativeSession {
                         // Bound a batch so a busy input producer cannot starve native ticks.
                         for _ in 0..256 {
                             let Ok(command) = receiver.try_recv() else { break };
-                            match command {
-                                Command::Input { events, suspended: window_suspended } => {
-                                    for input in events {
-                                        app.input(&input);
-                                    }
-                                    if let Some(value) = window_suspended { suspended = value; }
-                                }
-                                Command::Pause(value) => manual_pause = value,
-                            }
-                            let next_paused = manual_pause || suspended;
-                            if next_paused != paused {
-                                app.set_paused(next_paused)?;
-                                paused = next_paused;
-                                previous = Instant::now();
-                                deadline = previous;
-                                worker_snapshot.lock().state = if paused { RunState::Paused } else { RunState::Running };
+                            for input in command {
+                                app.input(&input);
                             }
                         }
                         if let Some(slot) = capture {
@@ -156,7 +134,7 @@ impl NativeSession {
                             }
                         }
                         let now = Instant::now();
-                        if !paused && now >= deadline {
+                        if now >= deadline {
                             let exited = app.step(now.duration_since(previous))?;
                             previous = now;
                             // The game ended itself (ExitMode(3) completion or a confirmed
@@ -176,11 +154,9 @@ impl NativeSession {
                             let mode = app.take_window_mode();
                             let pointer = app.take_pointer();
                             if mode.is_some() || pointer.is_some() {
-                                app.set_paused(true)?;
                                 worker_snapshot.lock().state = RunState::Waiting;
                                 if let Some(mode) = mode { worker_platform.window_mode(mode, logical, epoch)?; }
                                 if let Some(pointer) = pointer { worker_platform.pointer(pointer, epoch)?; }
-                                app.set_paused(false)?;
                                 previous = Instant::now();
                                 worker_snapshot.lock().state = RunState::Running;
                             }
@@ -196,7 +172,6 @@ impl NativeSession {
                             }
                         }
                         let wait = if capture.is_some() { Duration::from_millis(1) }
-                            else if paused { Duration::from_millis(100) }
                             else { deadline.saturating_duration_since(Instant::now()) };
                         thread::park_timeout(wait);
                     }
@@ -262,14 +237,14 @@ impl NativeSession {
     }
 
     fn enqueue(&self, command: Command) -> Result<()> {
-        // After the game ends itself, input and pause requests already in flight from the
+        // After the game ends itself, input requests already in flight from the
         // host are dropped: the Finished state, not an input error, ends the session. This
         // precedes the cancellation check because native shutdown after Finished also
         // raises the shared cancellation flag.
         match self.snapshot.lock().state {
             RunState::Finished => return Ok(()),
             RunState::Failed => anyhow::bail!("RFVP_SESSION_NOT_RUNNING"),
-            RunState::Running | RunState::Paused | RunState::Waiting => {}
+            RunState::Running | RunState::Waiting => {}
         }
         anyhow::ensure!(!self.cancellation.load(Ordering::Acquire), "RFVP_SESSION_CANCELLED");
         match self.commands.try_send(command) {
@@ -283,10 +258,9 @@ impl NativeSession {
         Ok(())
     }
 
-    pub fn input(&self, events: Vec<Input>, suspended: Option<bool>) -> Result<()> {
-        self.enqueue(Command::Input { events, suspended })
+    pub fn input(&self, events: Vec<Input>) -> Result<()> {
+        self.enqueue(events)
     }
-    pub fn set_paused(&self, paused: bool) -> Result<()> { self.enqueue(Command::Pause(paused)) }
     pub fn snapshot(&self) -> parking_lot::MutexGuard<'_, Snapshot> { self.snapshot.lock() }
     pub fn cancel(&self) {
         self.cancellation.store(true, Ordering::Release);

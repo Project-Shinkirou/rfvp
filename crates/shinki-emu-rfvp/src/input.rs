@@ -51,9 +51,8 @@ pub unsafe fn translate(
     events: &[InputEvent],
     epoch: u64,
     newest: u64,
-) -> Result<(Vec<Input>, Option<bool>), Status> {
+) -> Result<Vec<Input>, Status> {
     let mut native = Vec::with_capacity(events.len());
-    let mut suspended = None;
     for event in events {
         if event.pressed > 1 || event.repeat > 1 || !event.x.is_finite() || !event.y.is_finite() {
             return Err(INVALID_ARGUMENT);
@@ -96,13 +95,12 @@ pub unsafe fn translate(
                     return Err(INVALID_ARGUMENT);
                 }
                 native.push(Input::Focus(event.window.focused != 0));
-                suspended = Some(event.window.suspended != 0);
                 // O/scale factor never mutate the configured R or script-visible L.
             }
             _ => return Err(INVALID_ARGUMENT),
         }
     }
-    Ok((native, suspended))
+    Ok(native)
 }
 
 #[cfg(test)]
@@ -136,7 +134,7 @@ mod tests {
 
     #[test]
     fn frame_pixels_are_not_scaled_again_at_abi_boundary() {
-        let (events, _) = unsafe { translate(&[button(BUTTON_SECONDARY)], 7, 3) }.unwrap();
+        let events = unsafe { translate(&[button(BUTTON_SECONDARY)], 7, 3) }.unwrap();
         assert!(matches!(
             events.as_slice(),
             [
@@ -156,7 +154,7 @@ mod tests {
         held.physical_key = Bytes::new(b"ControlLeft");
         held.logical_key = Bytes::new(b"Control");
         held.repeat = 1;
-        let (events, _) = unsafe { translate(&[event, held], 7, 3) }.unwrap();
+        let events = unsafe { translate(&[event, held], 7, 3) }.unwrap();
         assert!(matches!(
             events.as_slice(),
             [

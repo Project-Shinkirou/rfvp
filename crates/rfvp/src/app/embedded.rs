@@ -11,7 +11,6 @@ pub mod session;
 pub struct EmbeddedApp {
     app: Box<App>,
     readback: Option<RenderTargetReadback>,
-    paused_at: Option<Instant>,
     closed: bool,
 }
 
@@ -73,7 +72,7 @@ impl EmbeddedApp {
         let mut app = builder.build_embedded(raster, cancellation, font.as_deref())?;
         #[cfg(feature = "subtitles")]
         { app.subtitles = subtitles; }
-        Ok(Self { app, readback: None, paused_at: None, closed: false })
+        Ok(Self { app, readback: None, closed: false })
     }
 }
 
@@ -100,24 +99,9 @@ impl session::Endpoint for EmbeddedApp {
     }
 
     fn step(&mut self, elapsed: Duration) -> Result<bool> {
-        anyhow::ensure!(self.paused_at.is_none(), "RFVP_SESSION_PAUSED");
         // Set even zero explicitly: native Time must never charge suspension time.
         gd_write(&self.app.game_data).time_mut_ref().set_external_delta(elapsed);
         self.app.try_host_step(0)
-    }
-
-    fn set_paused(&mut self, paused: bool) -> Result<()> {
-        if paused == self.paused_at.is_some() { return Ok(()); }
-        let mut gd = gd_write(&self.app.game_data);
-        gd.audio_manager.backend().set_paused(paused)?;
-        if paused {
-            self.paused_at = Some(Instant::now());
-            gd.inputs_manager.set_flash();
-        } else if let Some(start) = self.paused_at.take() {
-            gd.video_manager.resume_after(start.elapsed());
-            gd.time_mut_ref().set_external_delta(Duration::ZERO);
-        }
-        Ok(())
     }
 
     fn input(&mut self, input: &Input) {

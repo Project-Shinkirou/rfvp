@@ -122,14 +122,9 @@ pub trait AudioBackend: Send + Sync {
 
     fn set_master_volume(&self, volume: f32);
 
-    /// Suspend the native device voices without discarding playback position.
-    fn set_paused(&self, _paused: bool) -> Result<()> {
-        anyhow::bail!("audio backend does not support suspension")
-    }
-
-    /// Stop the device and join native audio workers from the game owner.
+    /// Release the audio manager on the game owner thread.
     fn shutdown(&self) -> Result<()> {
-        anyhow::bail!("audio backend does not support joined shutdown")
+        anyhow::bail!("audio backend does not support shutdown")
     }
 
     /// Advance a backend that mixes on the engine's thread.

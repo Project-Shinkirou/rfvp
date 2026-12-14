@@ -1102,12 +1102,6 @@ impl MovieSource for Mp4Playback {
         Some(self.base_pts_us?.saturating_add(elapsed).max(0) as u64 / 1000)
     }
 
-    fn resume_after(&mut self, elapsed: crate::platform_time::Duration) {
-        if let Some(start) = self.started_at.as_mut() {
-            *start += elapsed;
-        }
-    }
-
     fn next_frame(&mut self) -> Result<Option<MovieFrame>> {
         let Some(frame) = self.next_due_frame() else {
             return Ok(None);
@@ -1138,12 +1132,6 @@ impl MovieSource for WmvPlayback {
     #[cfg(feature = "subtitles")]
     fn position_ms(&self) -> Option<u64> {
         Some(u64::from(self.base_pts_ms?).saturating_add(self.started_at?.elapsed().as_millis().min(u64::MAX as u128) as u64))
-    }
-
-    fn resume_after(&mut self, elapsed: crate::platform_time::Duration) {
-        if let Some(start) = self.started_at.as_mut() {
-            *start += elapsed;
-        }
     }
 
     fn next_frame(&mut self) -> Result<Option<MovieFrame>> {
@@ -1177,12 +1165,6 @@ impl MovieSource for MpegPlayback {
     fn position_ms(&self) -> Option<u64> {
         let elapsed = self.started_at?.elapsed().as_millis().min(i64::MAX as u128) as i64;
         Some(self.base_pts_ms?.saturating_add(elapsed).max(0) as u64)
-    }
-
-    fn resume_after(&mut self, elapsed: crate::platform_time::Duration) {
-        if let Some(start) = self.started_at.as_mut() {
-            *start += elapsed;
-        }
     }
 
     fn next_frame(&mut self) -> Result<Option<MovieFrame>> {
