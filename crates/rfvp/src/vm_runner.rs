@@ -111,10 +111,6 @@ impl VmRunner {
             crate::perf::stop(21, started);
             uefi_vm_stage!("[UEFI] VmRunner::tick after capture_snapshot_v1 pre");
         }
-        #[cfg(feature = "hosted")]
-        if capture_pending {
-            return Ok(VmTickReport::default());
-        }
 
         // Process deferred load requests at a safe point (between VM ticks).
         uefi_vm_stage!("[UEFI] VmRunner::tick before take_load_request");
@@ -379,8 +375,6 @@ impl VmRunner {
                 anyhow::bail!("RFVP_VM_CANCELLED");
             }
             uefi_vm_stage!("[UEFI] run_one_context before dispatch tid={}", tid);
-            #[cfg(feature = "hosted")]
-            let instruction_pc = self.tm.contexts[tid as usize].get_pc();
             let result = self.tm.context_dispatch_opcode(tid, game, parser);
             uefi_vm_stage!("[UEFI] run_one_context after dispatch tid={}", tid);
 
@@ -392,17 +386,7 @@ impl VmRunner {
             }
 
             if let Err(e) = result {
-                #[cfg(feature = "hosted")]
-                tracing::debug!(
-                    target: "rfvp::vm",
-                    event = "rfvp.vm.instruction.failed",
-                    context_id = tid,
-                    program_counter = instruction_pc,
-                    opcode = parser.read_u8(instruction_pc).ok(),
-                    syscall_id = (parser.read_u8(instruction_pc).ok() == Some(3))
-                        .then(|| parser.read_u16(instruction_pc + 1).ok()).flatten(),
-                );
-                #[cfg(not(feature = "hosted"))]
+                // Preserve the previous "fail fast" behavior for now.
                 log::error!("Error while executing the script: {:#?}", e);
                 anyhow::bail!(e);
             }

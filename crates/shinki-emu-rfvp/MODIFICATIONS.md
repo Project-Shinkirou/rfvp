@@ -1,6 +1,10 @@
 # RFVP 原生嵌入差异（shinki-emu-rfvp）
 
-## 来源与提交结构
+## 当前嵌入路径
+
+上游基线为 [1f0c2795](https://github.com/xmoezzz/rfvp/tree/1f0c2795f26e3a7d705980f7de2a8891a513281c)。嵌入会话沿用 App 的帧推进、原生 VM 与影片 PCM 流，保留错误返回、取消、读档失效、字幕和帧读回。删除旧的 hosted 和 hosted-gpu 分支，no_std 与 host-session 使用上游实现。关闭 WMV 时先释放 PCM 控制器与图像接收端，再等待解码线程。
+
+## 历史来源与提交结构
 
 - `shinki-latest` 合并稳定发布 `0.7.0`（`99435f22e94eaec27c0c1b9f22cc2a6b1910d7d1`），保留已发布的 `shinki` 历史及嵌入适配。适配 crate 使用 Rust 1.98、edition 2024；上游 crate 的 edition 不变。
 - 合并保留运行时改图的保存像素、恢复后的显示尺寸、公开的文字请求取消与游戏退出回归；纹理复制统一使用上游 `encode_copy_to`，并保留尺寸校验。
@@ -35,7 +39,7 @@ App、调度、VM、资源、renderer、游戏 UI、音视频与保存继续由 
 
 ## 暂停、平台与关闭
 
-暂停停止原生推进并暂停原 Kira mixer，恢复移动电影时钟原点，不补跑等待时长。WindowMode、F11 和指针位置/显隐经 typed 平台服务执行并反馈结果；等待期间保留最后一帧，取消独立唤醒平台服务。无窗口 Host 必须明确拒绝窗口请求。本核心不新增文字 Hook。
+WindowMode、F11 和指针位置/显隐经 typed 平台服务执行并反馈结果；等待期间保留最后一帧，取消独立唤醒平台服务。无窗口 Host 必须明确拒绝窗口请求。本核心不新增文字 Hook。
 
 原 VM worker 增加指令边界取消和显式 join；原生读档成功递增 context epoch 并向 Host invalidation 发布，取消旧平台请求和未完成回读；shutdown 设置取消标志之前记录原取消状态，避免清理过程吞掉真实请求失败。新 App 清空上一会话的 legacy 配置、文字历史、角色表和 UI 请求。关闭时停止回读、VM 和电影，释放音频管理器，再调用原 RFVG 保存。库不卸载，下一次启动重建会话资源。未改原生 VM、renderer、音视频或存档格式。
 

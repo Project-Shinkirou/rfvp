@@ -7,8 +7,8 @@
   },
   "upstream_identity": {
     "repo": "https://github.com/xmoezzz/rfvp",
-    "ref_kind": "tag",
-    "ref_name": "0.7.0",
-    "commit": "99435f22e94eaec27c0c1b9f22cc2a6b1910d7d1"
+    "ref_kind": "branch",
+    "ref_name": "main",
+    "commit": "1f0c2795f26e3a7d705980f7de2a8891a513281c"
   }
 }

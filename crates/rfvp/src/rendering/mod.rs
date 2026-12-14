@@ -1,9 +1,6 @@
-#[cfg(any(
-    feature = "hosted-gpu",
-    all(not(feature = "no_std"), feature = "gpu-core")
-))]
+#[cfg(all(not(feature = "no_std"), feature = "gpu-core"))]
 pub(crate) mod gpu_prim;
-#[cfg(any(feature = "no_std", feature = "hosted"))]
+#[cfg(feature = "no_std")]
 pub(crate) mod prim_commands;
 #[cfg(all(not(feature = "no_std"), feature = "gpu-core"))]
 pub(crate) mod render_tree;

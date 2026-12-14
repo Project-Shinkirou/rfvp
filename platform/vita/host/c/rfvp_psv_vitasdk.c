@@ -52,6 +52,7 @@ typedef struct RfvpPsvVitasdkState {
     int32_t touch_y;
     int32_t cursor_x;
     int32_t cursor_y;
+    int browser_touch_active;
     uint32_t previous_buttons;
 } RfvpPsvVitasdkState;
 
@@ -73,20 +74,33 @@ static volatile int g_rfvp_audio_run;
 static SceUID g_rfvp_audio_thread = -1;
 static int16_t g_rfvp_audio_buffers[2][RFVP_PSV_AUDIO_THREAD_FRAMES * 2] __attribute__((aligned(64)));
 
+/* Diagnostic counters are shared across threads. INT32_MIN means not attempted yet. */
+static int32_t g_rfvp_audio_diag[7] = { INT32_MIN, INT32_MIN, INT32_MIN, INT32_MIN, 0, 0, 0 };
+void rfvp_psv_audio_diag(int32_t *out) {
+    for (int i = 0; i < 7; ++i) out[i] = __atomic_load_n(&g_rfvp_audio_diag[i], __ATOMIC_RELAXED);
+}
+
 static int rfvp_psv_audio_thread(SceSize args, void *argp) {
     (void)args;
     (void)argp;
     int port = sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_MAIN, RFVP_PSV_AUDIO_THREAD_FRAMES, 48000,
                                    SCE_AUDIO_OUT_MODE_STEREO);
+    __atomic_store_n(&g_rfvp_audio_diag[2], port, __ATOMIC_RELAXED);
     if (port < 0) {
         return sceKernelExitDeleteThread(0);
     }
     int vol[2] = { SCE_AUDIO_VOLUME_0DB, SCE_AUDIO_VOLUME_0DB };
-    sceAudioOutSetVolume(port, SCE_AUDIO_VOLUME_FLAG_L_CH | SCE_AUDIO_VOLUME_FLAG_R_CH, vol);
+    int volume_rc = sceAudioOutSetVolume(port, SCE_AUDIO_VOLUME_FLAG_L_CH | SCE_AUDIO_VOLUME_FLAG_R_CH, vol);
+    __atomic_store_n(&g_rfvp_audio_diag[3], volume_rc, __ATOMIC_RELAXED);
     int which = 0;
     while (g_rfvp_audio_run) {
         rfvp_psv_audio_pull(g_rfvp_audio_buffers[which], RFVP_PSV_AUDIO_THREAD_FRAMES);
-        sceAudioOutOutput(port, g_rfvp_audio_buffers[which]);
+        int output_rc = sceAudioOutOutput(port, g_rfvp_audio_buffers[which]);
+        __atomic_fetch_add(&g_rfvp_audio_diag[6], 1, __ATOMIC_RELAXED);
+        if (output_rc < 0) {
+            __atomic_fetch_add(&g_rfvp_audio_diag[4], 1, __ATOMIC_RELAXED);
+            __atomic_store_n(&g_rfvp_audio_diag[5], output_rc, __ATOMIC_RELAXED);
+        }
         which ^= 1;
     }
     sceAudioOutOutput(port, NULL);
@@ -102,12 +116,14 @@ void rfvp_psv_audio_thread_start(void) {
     /* Above the game loop's priority, so audio keeps up when a frame is slow. */
     SceUID thread = sceKernelCreateThread("rfvp_audio", rfvp_psv_audio_thread, 0x10000100 - 10, 0x10000,
                                           0, 0, NULL);
+    __atomic_store_n(&g_rfvp_audio_diag[0], thread, __ATOMIC_RELAXED);
     if (thread < 0) {
         g_rfvp_audio_run = 0;
         return;
     }
     g_rfvp_audio_thread = thread;
-    sceKernelStartThread(thread, 0, NULL);
+    int start_rc = sceKernelStartThread(thread, 0, NULL);
+    __atomic_store_n(&g_rfvp_audio_diag[1], start_rc, __ATOMIC_RELAXED);
 }
 
 void rfvp_psv_audio_thread_stop(void) {
@@ -359,6 +375,60 @@ int32_t rfvp_psv_platform_poll(PsvApp *app) {
 
 int32_t rfvp_psv_platform_should_exit(void) {
     return g_rfvp_psv_vitasdk.exit_requested ? 1 : 0;
+}
+
+/* Input for the file browser, which runs before any game exists and so has no PsvApp to push
+ * events into. Button edges are taken from the same `previous_buttons` the game poll uses, so
+ * the frame after a launch does not see a button that was already held in the browser as a new
+ * press. Touch edges are tracked separately from the game's, for the same reason. */
+int32_t rfvp_psv_platform_poll_browser(RfvpPsvBrowserInput *out) {
+    if (out == NULL) {
+        return RFVP_PSV_INVALID_ARGUMENT;
+    }
+    memset(out, 0, sizeof(*out));
+
+    SceCtrlData pad;
+    memset(&pad, 0, sizeof(pad));
+    if (sceCtrlPeekBufferPositive(0, &pad, 1) < 0) {
+        return RFVP_PSV_BACKEND;
+    }
+    uint32_t buttons = pad.buttons;
+    out->pressed = buttons & ~g_rfvp_psv_vitasdk.previous_buttons;
+    out->released = g_rfvp_psv_vitasdk.previous_buttons & ~buttons;
+    out->held = buttons;
+    g_rfvp_psv_vitasdk.previous_buttons = buttons;
+    out->stick_x = (int32_t)pad.lx;
+    out->stick_y = (int32_t)pad.ly;
+
+    SceTouchData touch;
+    memset(&touch, 0, sizeof(touch));
+    int touch_read = sceTouchPeek(SCE_TOUCH_PORT_FRONT, &touch, 1);
+    if (touch_read < 0) {
+        /* The panel is unreadable: report no contact so a caller waiting for release cannot
+         * spin forever, but say so through the return code. */
+        return RFVP_PSV_BACKEND;
+    }
+    /* Whether a finger is on the panel *now*, independent of the edge below. */
+    out->touch_held = touch.reportNum > 0 ? 1 : 0;
+    if (touch.reportNum > 0) {
+        const SceTouchReport *report = &touch.report[0];
+        int32_t x = (int32_t)(((uint64_t)report->x * (uint64_t)RFVP_PSV_VITASDK_SCREEN_WIDTH) / ((uint64_t)RFVP_PSV_VITASDK_TOUCH_MAX_X + 1ull));
+        int32_t y = (int32_t)(((uint64_t)report->y * (uint64_t)RFVP_PSV_VITASDK_SCREEN_HEIGHT) / ((uint64_t)RFVP_PSV_VITASDK_TOUCH_MAX_Y + 1ull));
+        if (x < 0) { x = 0; }
+        if (y < 0) { y = 0; }
+        if (x >= (int32_t)RFVP_PSV_VITASDK_SCREEN_WIDTH) { x = (int32_t)RFVP_PSV_VITASDK_SCREEN_WIDTH - 1; }
+        if (y >= (int32_t)RFVP_PSV_VITASDK_SCREEN_HEIGHT) { y = (int32_t)RFVP_PSV_VITASDK_SCREEN_HEIGHT - 1; }
+        out->touch_x = x;
+        out->touch_y = y;
+        out->touch_down = g_rfvp_psv_vitasdk.browser_touch_active ? 0 : 1;
+        g_rfvp_psv_vitasdk.browser_touch_active = 1;
+    } else if (g_rfvp_psv_vitasdk.browser_touch_active) {
+        g_rfvp_psv_vitasdk.browser_touch_active = 0;
+        out->touch_x = g_rfvp_psv_vitasdk.cursor_x;
+        out->touch_y = g_rfvp_psv_vitasdk.cursor_y;
+        out->touch_up = 1;
+    }
+    return RFVP_PSV_OK;
 }
 
 /* Leave the process at once; used after a panic, when nothing else can be trusted to run. */

@@ -59,7 +59,7 @@ def plan(target, attribution):
                 or not (ref_name == "shinki" or ref_name.startswith("candidate/"))
                 or type(identity["release_sequence"]) is not int
                 or not 1 <= identity["release_sequence"] <= 9_007_199_254_740_991):
-            raise SystemExit("dispatch staging on shinki or a candidate branch with RFVP 0.7.0 attribution")
+            raise SystemExit("dispatch staging on shinki or a candidate branch with the pinned RFVP attribution")
     matrix = {"include": [{"target": triple, "runner": runner, "mode": mode}
                           for triple, (runner, mode) in ROWS.items() if target in (None, triple)]}
     append("GITHUB_OUTPUT", f"matrix={json.dumps(matrix, separators=(',', ':'))}")
@@ -151,6 +151,25 @@ def apple_environment(target, env):
             run("brew", "install", *missing, env=env)
 
 
+def subtitle_runtime_dir(messages):
+    # Windows resolves FriBidi when the test executable is loaded.
+    directories = set()
+    with messages.open(encoding="utf-8") as stream:
+        for line in stream:
+            item = json.loads(line)
+            if item.get("reason") != "build-script-executed":
+                continue
+            report = Path(item["out_dir"]) / "native-inputs.json"
+            if report.is_file():
+                for name in json.loads(report.read_text(encoding="utf-8"))["runtime"]:
+                    dll = Path(name)
+                    if dll.name.lower() == "fribidi-0.dll" and dll.is_file():
+                        directories.add(dll.parent)
+    if len(directories) != 1:
+        raise RuntimeError(f"Expected a single FriBidi runtime directory, got {directories}")
+    return directories.pop()
+
+
 def build(target, out):
     env = dict(os.environ)
     host = "win32" if target.endswith("-msvc") else "darwin" if "-apple-" in target else "linux"
@@ -182,7 +201,8 @@ def build(target, out):
                 append("GITHUB_ENV", f"{key}={value}")
 
     options = ("--locked", "--release", "--lib", "-p", PACKAGE, "--no-default-features", "--features", FEATURE)
-    run("cargo", "test", "--target", "host-tuple", *options, env=env)
+    if host != "win32":
+        run("cargo", "test", "--target", "host-tuple", *options, env=env)
     if target == "x86_64-unknown-linux-gnu":
         run("cargo", "test", "--target", "host-tuple", "--locked", "--release", "--lib",
             "-p", PACKAGE, "-p", "rfvp", "--no-default-features", "--features", f"{PACKAGE}/{FEATURE}",
@@ -195,6 +215,9 @@ def build(target, out):
     try:
         with pending.open("wb") as output:
             run("cargo", "build", "--target", target, "--message-format=json", *options, env=env, stdout=output)
+        if host == "win32":
+            env["PATH"] = str(subtitle_runtime_dir(pending)) + os.pathsep + env["PATH"]
+            run("cargo", "test", "--target", target, *options, env=env)
         pending.replace(messages)
     finally:
         pending.unlink(missing_ok=True)

@@ -1,6 +1,6 @@
 # RFVP native core CI
 
-The producer is `shinki-emu-rfvp` with `dynamic-plugin-export`, built from this fork's workspace and lockfile. The [source identity](source.json) records `fix/sakura-font` at the migration base and upstream RFVP tag `0.7.0`. The migration preserves the fork's glyph selection and bundled files; the Sakura patch's `font/HanaMinA.ttf` remains a game-side input. CI does not fetch the font, patch, or game.
+The producer is `shinki-emu-rfvp` with `dynamic-plugin-export`, built from this fork's workspace and lockfile. The [source identity](source.json) records `fix/sakura-font` at the migration base and the [upstream RFVP revision](https://github.com/xmoezzz/rfvp/tree/1f0c2795f26e3a7d705980f7de2a8891a513281c). The migration preserves the fork's glyph selection and bundled files; the Sakura patch's `font/HanaMinA.ttf` remains a game-side input. CI does not fetch the font, patch, or game.
 
 | Mode | Rust target | Native runner |
 | --- | --- | --- |

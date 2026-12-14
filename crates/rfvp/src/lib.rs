@@ -2,6 +2,10 @@
 #![cfg_attr(target_arch = "wasm32", allow(dead_code))]
 
 extern crate alloc;
+#[cfg(feature="host-session")]
+extern crate std as host_std;
+#[cfg(feature="host-session")]
+mod session;
 #[cfg(feature = "psx")]
 #[path = "../../../platform/ps1/mask_format.rs"]
 pub mod ps1_mask;
@@ -1046,7 +1050,10 @@ pub mod ring_log;
 
 pub mod perf;
 
-#[cfg(any(feature = "no_std", feature = "hosted"))]
+#[cfg(feature = "no_std")]
+pub mod game_config;
+
+#[cfg(feature = "no_std")]
 pub mod no_std_core;
 
 #[cfg(feature = "no_std")]
@@ -1094,7 +1101,7 @@ pub mod rendering;
 pub mod rfvp_audio;
 #[cfg(all(not(feature = "no_std"), feature = "rfvp-os"))]
 pub mod rfvp_os_host;
-#[cfg(any(feature = "hosted-gpu", all(not(feature = "no_std"), feature = "gpu-core")))]
+#[cfg(all(not(feature = "no_std"), feature = "gpu-core"))]
 pub mod rfvp_render;
 pub mod script;
 #[cfg(all(not(feature = "no_std"), feature = "soft-render-desktop"))]

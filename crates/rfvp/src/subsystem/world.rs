@@ -22,8 +22,6 @@ use crate::subsystem::components::syscalls::utils::{
     nullsub_2, Debmess, DissolveWait, ExitDialog, TitleMenu, UnimplementedNamed,
 };
 
-#[cfg(feature = "hosted")]
-use crate::script::global::Global;
 use crate::script::{Variant, VmSyscall};
 use crate::subsystem::components::syscalls::color::ColorSet;
 use crate::subsystem::components::syscalls::flag::{FlagGet, FlagSet};
@@ -57,9 +55,9 @@ use crate::subsystem::components::syscalls::saveload::{
     Load, SaveCreate, SaveData, SaveThumbSize, SaveWrite,
 };
 use crate::subsystem::components::syscalls::sound::{
-    AudioLoad, AudioPlay, AudioSilentOn, AudioSlientOn, AudioState, AudioStop, AudioType, AudioVol,
-    SoundLoad, SoundMasterVol, SoundPlay, SoundSilentOn, SoundSlientOn, SoundStop, SoundType,
-    SoundTypeVol, SoundVol, SoundVolume,
+    AudioLoad, AudioPlay, AudioSilentOn, AudioState, AudioStop, AudioType, AudioVol,
+    SoundLoad, SoundMasterVol, SoundPlay, SoundSilentOn, SoundStop, SoundType,
+    SoundTypeVol, SoundVol,
 };
 use crate::subsystem::components::syscalls::text::{
     TextBuff, TextClear, TextColor, TextFont, TextFontCount, TextFontGet, TextFontName,
@@ -71,7 +69,7 @@ use crate::subsystem::components::syscalls::thread::{
 };
 use crate::subsystem::components::syscalls::timer::{TimerGet, TimerSet, TimerSuspend};
 use crate::subsystem::components::syscalls::utils::{
-    BreakPoint, DebugMessage, FloatToInt, IntToText, Rand, SysAtSkipName, SysProjFolder,
+    BreakPoint, FloatToInt, IntToText, Rand, SysAtSkipName, SysProjFolder,
 };
 use crate::subsystem::components::syscalls::utils::{ExitMode, WindowMode};
 
@@ -94,13 +92,11 @@ use super::resources::input_manager::InputManager;
 use super::resources::save_manager::SaveManager;
 use super::resources::text_manager::FontEnumerator;
 
-use super::resources::color_manager::ColorManager;
 use super::resources::thread_wrapper::ThreadWrapper;
 use super::resources::timer_manager::TimerManager;
 use super::resources::vfs::Vfs;
 use super::resources::videoplayer::VideoPlayerManager;
 
-use crate::subsystem::components::syscalls::generated;
 use crate::subsystem::components::syscalls::Syscaller;
 #[cfg(feature = "old_school")]
 use core_maths::CoreFloat;
@@ -136,8 +132,6 @@ pub trait World {
 }
 
 pub struct GameData {
-    #[cfg(feature = "hosted")]
-    pub(crate) globals: Global,
     pub(crate) vfs: Vfs,
     pub(crate) thread_wrapper: ThreadWrapper,
     pub(crate) history_manager: HistoryManager,
@@ -196,8 +190,6 @@ impl GameData {
         uefi_game_data_stage!("[UEFI] GameData init after AudioManager");
 
         uefi_game_data_stage!("[UEFI] GameData init before vfs");
-        #[cfg(feature = "hosted")]
-        ptr::addr_of_mut!((*dst).globals).write(Global::new());
         ptr::addr_of_mut!((*dst).vfs).write(Vfs::default());
         uefi_game_data_stage!("[UEFI] GameData init after vfs");
         uefi_game_data_stage!("[UEFI] GameData init before thread_wrapper");
@@ -264,8 +256,6 @@ impl Default for GameData {
         let audio_manager = Arc::new(AudioManager::new());
 
         Self {
-            #[cfg(feature = "hosted")]
-            globals: Global::new(),
             vfs: Vfs::default(),
             thread_wrapper: ThreadWrapper::default(),
             history_manager: HistoryManager::default(),
@@ -309,17 +299,6 @@ impl Default for GameData {
 }
 
 impl GameData {
-    #[cfg(feature = "hosted")]
-    pub(crate) fn init_hosted_globals(&mut self, non_volatile: u16, volatile: u16) {
-        self.globals.init_with(non_volatile, volatile);
-    }
-
-    #[cfg(feature = "hosted")]
-    pub(crate) fn hosted_global_int(&self, key: u16) -> i32 {
-        self.globals.get_int_var(key)
-    }
-
-
     /// retrieves the timers resource from the resources.
     pub fn time_ref(&self) -> &Time {
         &self.time
@@ -610,17 +589,15 @@ impl VmSyscall for GameData {
     fn do_syscall(&mut self, name: &str, args: Vec<Variant>) -> anyhow::Result<Variant> {
         let result = SYSCALL_TBL.borrow().get(name).map_or_else(
             || {
+                #[cfg(feature="host-session")]
+                anyhow::bail!("unknown RFVP native syscall {name}");
+                #[cfg(not(feature="host-session"))]
                 log::error!("Syscall {} not found", name);
                 Ok(Variant::Nil)
             },
             |syscall| syscall.call(self, &args),
         );
         result
-    }
-
-    #[cfg(feature = "hosted")]
-    fn with_globals<R>(&mut self, callback: impl FnOnce(&mut Global) -> R) -> R {
-        callback(&mut self.globals)
     }
 }
 

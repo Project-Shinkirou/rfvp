@@ -69,10 +69,7 @@ pub fn save_create(game_data: &mut GameData, fnid: &Variant, value: &Variant) ->
                 }
             }
 
-            // Hosted saves capture at the caller's cooperative yield (normally
-            // ThreadNext). Capturing inside SaveCreate resumes before that yield
-            // and loses the native load return signal consumed immediately after it.
-            #[cfg(not(feature = "hosted"))]
+            // Break the current context so the host loop can prepare `local_saved` immediately.
             game_data.thread_wrapper.should_break();
         }
         _ => {
@@ -108,8 +105,8 @@ pub fn save_data(
             }
         }
         Ok(SaveDataFunction::LoadSaveThumbToTexture) => {
-            let mut slot_id = 0;
-            let mut texture_id = 0;
+            let slot_id;
+            let texture_id;
 
             if let Some(slot) = value.as_int() {
                 if (0..=999).contains(&slot) {

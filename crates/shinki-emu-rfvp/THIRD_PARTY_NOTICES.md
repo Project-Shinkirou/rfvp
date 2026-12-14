@@ -2,6 +2,8 @@
 
 ## RFVP 覆盖源码
 
+当前上游提交为 [1f0c2795](https://github.com/xmoezzz/rfvp/tree/1f0c2795f26e3a7d705980f7de2a8891a513281c)。
+
 本仓库为 [`xmoezzz/rfvp`](https://github.com/xmoezzz/rfvp) 的完整 fork，发布分支为 [`Project-Shinkirou/rfvp@shinki`](https://github.com/Project-Shinkirou/rfvp/tree/shinki)。通用基线为 `3359d8fbea3c53d6d262a9f71b6d4d79888c2368`，上游历史基线为 `af557db750c7833274f22a6d82b0dc33cdea2f85`，crate 版本 0.6.0。变更分类见 [MODIFICATIONS.md](MODIFICATIONS.md)。
 
 `shinki-latest` 在上述历史上合并稳定发布 `0.7.0`（`99435f22e94eaec27c0c1b9f22cc2a6b1910d7d1`），保留覆盖源码及既有许可。
