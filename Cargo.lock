@@ -6371,7 +6371,7 @@ source = "git+https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit?rev=6d6aebb
 dependencies = [
  "anyhow",
  "pkg-config",
- "shinki-emu-build",
+ "shinki-emu-build 0.1.0 (git+https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit?rev=6d6aebb00e9d8e8dc6dc69730e689aef47c9709f)",
  "vcpkg",
 ]
 
@@ -6881,7 +6881,7 @@ dependencies = [
 [[package]]
 name = "shinki-emu-abi"
 version = "0.1.0"
-source = "git+https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit?rev=6d6aebb00e9d8e8dc6dc69730e689aef47c9709f#6d6aebb00e9d8e8dc6dc69730e689aef47c9709f"
+source = "git+https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit?rev=86b061971e5cd4e6a249e9d159ab939128d3d086#86b061971e5cd4e6a249e9d159ab939128d3d086"
 dependencies = [
  "tracing",
  "tracing-log",
@@ -6911,6 +6911,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "shinki-emu-build"
+version = "0.1.0"
+source = "git+https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit?rev=86b061971e5cd4e6a249e9d159ab939128d3d086#86b061971e5cd4e6a249e9d159ab939128d3d086"
+dependencies = [
+ "anyhow",
+ "cc",
+ "dunce",
+ "flate2",
+ "hex",
+ "object 0.40.0",
+ "pkg-config",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "sha2 0.11.2",
+ "tar",
+ "tempfile",
+ "toml 1.2.3+spec-1.1.0",
+ "zip",
+]
+
+[[package]]
 name = "shinki-emu-rfvp"
 version = "0.6.0"
 dependencies = [
@@ -6920,7 +6942,7 @@ dependencies = [
  "rfvp",
  "serde_json",
  "shinki-emu-abi",
- "shinki-emu-build",
+ "shinki-emu-build 0.1.0 (git+https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit?rev=86b061971e5cd4e6a249e9d159ab939128d3d086)",
 ]
 
 [[package]]

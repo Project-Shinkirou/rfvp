@@ -47,7 +47,7 @@ unsafe extern "C" fn initialize(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use shinki_emu_abi::ABI_VERSION;
+    use shinki_emu_abi::{ABI_VERSION, DiagnosticsSinkV1, DIAGNOSTICS_EXTENSION};
     use std::ptr;
 
     #[test]
@@ -73,7 +73,12 @@ mod tests {
             INVALID_ARGUMENT,
         );
         assert_eq!(
-            unsafe { core.initialize.unwrap()(ptr::null(), &mut error) },
+            unsafe { core
+                .table::<DiagnosticsSinkV1>(DIAGNOSTICS_EXTENSION, DiagnosticsSinkV1::HEADER)
+                .unwrap()
+                .unwrap()
+                .initialize
+                .unwrap()(ptr::null(), &mut error) },
             INVALID_STATE,
         );
     }

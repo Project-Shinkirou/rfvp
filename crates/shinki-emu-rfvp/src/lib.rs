@@ -358,22 +358,6 @@ unsafe extern "C" fn input(
     }
     status
 }
-unsafe extern "C" fn control(session: Session, _operation: u32, error: *mut Error) -> Status {
-    let status = boundary(error, "RFVP_CONTROL_FAILED", || {
-        let handle = unsafe { handle(session)? };
-        anyhow::ensure!(
-            !handle.poisoned.load(Ordering::Acquire),
-            "RFVP_SESSION_POISONED"
-        );
-        Ok(failure(error, UNSUPPORTED, "RFVP_CONTROL_UNSUPPORTED", "unsupported session control"))
-    });
-    if status == PANICKED {
-        if let Ok(handle) = unsafe { handle(session) } {
-            handle.poisoned.store(true, Ordering::Release);
-        }
-    }
-    status
-}
 unsafe extern "C" fn state(
     session: Session,
     output: *mut SessionState,
@@ -480,32 +464,39 @@ unsafe extern "C" fn close(session: Session, error: *mut Error) -> Status {
         Ok(OK)
     })
 }
+static SERVICES: shinki_emu_abi::StandardExtensions =
+    shinki_emu_abi::standard_extensions!(Some(initialize), Some(probe), None, Some(frame));
+
 unsafe extern "C" fn extension(name: Bytes, version: u32, output: *mut *const c_void) -> Status {
-    if output.is_null() {
+    if output.is_null() || !output.is_aligned() {
         return INVALID_ARGUMENT;
     }
     unsafe {
         *output = std::ptr::null();
+    }
+    let key = match unsafe { name.as_slice(isize::MAX as usize) } {
+        Ok(key) => key,
+        Err(status) => return status,
+    };
+    if let Some(table) = SERVICES.resolve(key, version) {
+        unsafe { output.write(table) };
+        return shinki_emu_abi::OK;
     }
     #[cfg(all(target_os = "android", feature = "dynamic-plugin-export"))]
     if let Some(table) = unsafe { android_context::extension(name, version) } {
         unsafe { *output = table };
         return OK;
     }
-    let _ = (name, version);
     UNSUPPORTED
 }
 
 static API: CoreApi = CoreApi {
     header: Header::of::<CoreApi>(),
-    initialize: Some(initialize),
+    layout: shinki_emu_abi::CORE_LAYOUT,
     describe: Some(describe),
-    probe: Some(probe),
     open: Some(open),
     input: Some(input),
-    control: Some(control),
     state: Some(state),
-    frame: Some(frame),
     cancel: Some(cancel),
     close: Some(close),
     extension: Some(extension),
@@ -516,7 +507,7 @@ static API: CoreApi = CoreApi {
 /// `output` is writable storage for a single table pointer.
 #[cfg_attr(feature = "dynamic-plugin-export", unsafe(no_mangle))]
 pub unsafe extern "C" fn shinki_emu_query(version: u32, output: *mut *const CoreApi) -> Status {
-    if output.is_null() {
+    if output.is_null() || !output.is_aligned() {
         return INVALID_ARGUMENT;
     }
     unsafe {
@@ -572,7 +563,12 @@ mod tests {
             emit: Some(emit),
             flush: Some(flush),
         };
-        let status = unsafe { api.initialize.unwrap()(&diagnostics, std::ptr::null_mut()) };
+        let status = unsafe { api
+                .table::<DiagnosticsSinkV1>(DIAGNOSTICS_EXTENSION, DiagnosticsSinkV1::HEADER)
+                .unwrap()
+                .unwrap()
+                .initialize
+                .unwrap()(&diagnostics, std::ptr::null_mut()) };
         let descriptor = if cfg!(all(target_os = "android", feature = "dynamic-plugin-export")) {
             assert_eq!(status, INVALID_STATE);
             // Android cannot call describe until a real JavaVM/Application pair is bound.
@@ -728,14 +724,51 @@ mod tests {
             unsafe { api.input.unwrap()(session, &key, 1, &mut error) },
             OK
         );
-        assert_eq!(
-            unsafe { api.control.unwrap()(session, CONTROL_PAUSE, &mut error) },
-            UNSUPPORTED
-        );
+        assert!(unsafe { api.table::<SessionControlV1>(SESSION_CONTROL_EXTENSION, SessionControlV1::HEADER) }.unwrap().is_none());
         assert_eq!(read_state().state, SESSION_FINISHED);
 
         assert_eq!(unsafe { api.close.unwrap()(session, &mut error) }, OK);
         assert_eq!(shutdowns.load(Ordering::Acquire), 1);
         assert!(!ACTIVE.load(Ordering::Acquire));
+    }
+}
+
+#[test]
+fn query_negotiates_v4_frame_and_discovery_tables() {
+    use shinki_emu_abi::*;
+    let mut raw = std::ptr::null();
+    unsafe {
+        assert_eq!(shinki_emu_query(4, &mut raw), OK);
+        let api = &*raw;
+        api.validate().unwrap();
+        let frame = api
+            .table::<CpuFrameV1>(CPU_FRAME_EXTENSION, CpuFrameV1::HEADER)
+            .unwrap()
+            .unwrap();
+        assert!(frame.frame.is_some());
+        let probe = api
+            .table::<ProbeV1>(PROBE_EXTENSION, ProbeV1::HEADER)
+            .unwrap()
+            .unwrap();
+        assert!(probe.probe.is_some());
+        let sink = api
+            .table::<DiagnosticsSinkV1>(DIAGNOSTICS_EXTENSION, DiagnosticsSinkV1::HEADER)
+            .unwrap()
+            .unwrap();
+        assert!(sink.initialize.is_some());
+        assert!(
+            api.table::<SessionControlV1>(SESSION_CONTROL_EXTENSION, SessionControlV1::HEADER)
+                .unwrap()
+                .is_none()
+        );
+        let mut newer = CpuFrameV1::HEADER;
+        newer.version += 1;
+        assert!(
+            api.table::<CpuFrameV1>(CPU_FRAME_EXTENSION, newer)
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(shinki_emu_query(3, &mut raw), UNSUPPORTED);
+        assert!(raw.is_null());
     }
 }
