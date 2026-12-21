@@ -219,7 +219,7 @@ unsafe extern "C" fn open(
             "RFVP_WINDOW_STATE_INVALID"
         );
         if config::RENDER
-            .validate_request(config::CAPABILITIES, request.render_extent)
+            .validate_request(true, request.render_extent)
             .is_err()
         {
             return Ok(failure(
@@ -467,7 +467,15 @@ unsafe extern "C" fn close(session: Session, error: *mut Error) -> Status {
 static SERVICES: shinki_emu_abi::StandardExtensions =
     shinki_emu_abi::standard_extensions!(Some(initialize), Some(probe), None, Some(frame));
 
-unsafe extern "C" fn extension(name: Bytes, version: u32, output: *mut *const c_void) -> Status {
+unsafe extern "C" fn extension(
+    name: shinki_emu_abi::Bytes,
+    version: u32,
+    output: *mut *const std::ffi::c_void,
+) -> shinki_emu_abi::Status {
+    unsafe { shinki_emu_abi::extensions_v1(resolve_v1, name, version, output) }
+}
+
+unsafe extern "C" fn resolve_v1(name: Bytes, version: u32, output: *mut *const c_void) -> Status {
     if output.is_null() || !output.is_aligned() {
         return INVALID_ARGUMENT;
     }

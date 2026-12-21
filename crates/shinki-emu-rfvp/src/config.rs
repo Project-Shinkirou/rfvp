@@ -106,8 +106,7 @@ pub const RENDER: RenderExtentSupport = RenderExtentSupport {
     flags: RENDER_PRESERVE_ASPECT,
     reserved: 0,
 };
-pub const CAPABILITIES: u64 = CAP_CPU_SURFACE | CAP_RENDER_EXTENT
-    | CAP_NATIVE_SCRIPT_IDENTITY | CAP_CONFIGURED_FONT_PRIORITY;
+pub const CAPABILITIES: shinki_emu_abi::BehaviorQuery = shinki_emu_abi::behaviors!(CAP_CPU_SURFACE => 1, CAP_RENDER_EXTENT => 1, CAP_NATIVE_SCRIPT_IDENTITY => 1, CAP_CONFIGURED_FONT_PRIORITY => 1);
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -115,7 +114,7 @@ pub fn descriptor() -> Descriptor {
         family_id: text(b"fvp"),
         plugin_id: text(b"rfvp"),
         version: text(b"0.6.0"),
-        capabilities: CAPABILITIES,
+        behavior: Some(CAPABILITIES),
         formats: FORMATS.0.as_ptr(),
         format_count: FORMATS.0.len(),
         configuration: SCHEMA.0.as_ptr(),
@@ -241,10 +240,10 @@ mod tests {
 
     #[test]
     fn render_extent_declaration_bounds_requests() {
-        RENDER.validate(CAPABILITIES).unwrap();
+        RENDER.validate(true).unwrap();
         RENDER
             .validate_request(
-                CAPABILITIES,
+                true,
                 Extent {
                     width: 0,
                     height: 0,
@@ -253,7 +252,7 @@ mod tests {
             .unwrap();
         RENDER
             .validate_request(
-                CAPABILITIES,
+                true,
                 Extent {
                     width: 1920,
                     height: 1080,
@@ -262,7 +261,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             RENDER.validate_request(
-                CAPABILITIES,
+                true,
                 Extent {
                     width: 100,
                     height: 1080
@@ -272,7 +271,7 @@ mod tests {
         );
         assert_eq!(
             RENDER.validate_request(
-                CAPABILITIES,
+                true,
                 Extent {
                     width: 1920,
                     height: 8193
