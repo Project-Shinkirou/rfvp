@@ -54,7 +54,7 @@ pub unsafe fn translate(
 ) -> Result<Vec<Input>, Status> {
     let mut native = Vec::with_capacity(events.len());
     for event in events {
-        if event.pressed > 1 || event.repeat > 1 || !event.x.is_finite() || !event.y.is_finite() {
+        if !event.key_flags_valid() || !event.x.is_finite() || !event.y.is_finite() {
             return Err(INVALID_ARGUMENT);
         }
         if matches!(
@@ -87,10 +87,7 @@ pub unsafe fn translate(
             }
             INPUT_WHEEL => native.push(Input::Wheel(Wheel::Lines(event.y as f32))),
             INPUT_WINDOW => {
-                if event.window.focused > 1
-                    || event.window.suspended > 1
-                    || !event.window.scale_factor.is_finite()
-                    || event.window.scale_factor <= 0.0
+                if !event.window.scaled_window_valid()
                 {
                     return Err(INVALID_ARGUMENT);
                 }

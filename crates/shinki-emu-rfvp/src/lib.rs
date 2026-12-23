@@ -8,7 +8,7 @@ mod platform;
 use rfvp::app::embedded::session::Platform;
 use rfvp::{
     app::{
-        embedded::session::{Frame, NativeSession, RunState},
+        embedded::session::{NativeSession, RunState},
         App,
     },
     script::parser::{Nls, Parser},
@@ -212,10 +212,7 @@ unsafe extern "C" fn open(
             "RFVP_CANCELLATION_SERVICE_REQUIRED"
         );
         anyhow::ensure!(
-            request.window.focused <= 1
-                && request.window.suspended <= 1
-                && request.window.scale_factor.is_finite()
-                && request.window.scale_factor > 0.0,
+            request.window.scaled_window_valid(),
             "RFVP_WINDOW_STATE_INVALID"
         );
         if config::RENDER
@@ -392,13 +389,6 @@ unsafe extern "C" fn state(
         Ok(OK)
     })
 }
-unsafe extern "C" fn release(owner: *mut c_void) {
-    if !owner.is_null() {
-        unsafe {
-            drop(Arc::from_raw(owner.cast::<Frame>()));
-        }
-    }
-}
 unsafe extern "C" fn frame(
     session: Session,
     known: FrameIdentity,
@@ -433,11 +423,7 @@ unsafe extern "C" fn frame(
                 result.state = FRAME_UNCHANGED;
             } else {
                 result.state = FRAME_READY;
-                result.cpu = CpuLease {
-                    pixels: Bytes::new(&frame.pixels),
-                    owner: Arc::into_raw(frame.clone()).cast_mut().cast(),
-                    release: Some(release),
-                };
+                result.cpu = CpuLease::share(frame, |f| &f.pixels);
             }
         }
         *output = result;
