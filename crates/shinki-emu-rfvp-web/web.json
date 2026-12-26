@@ -1,0 +1,30 @@
+{
+  "plugin_id": "rfvp",
+  "family_id": "fvp",
+  "display_name": "RFVP",
+  "version": "0.7.0-web.1",
+  "abi_layout": "53484b4900040002",
+  "target": "wasm32-unknown-unknown",
+  "crate": "shinki-emu-rfvp-web",
+  "license": "MPL-2.0",
+  "licenses": [
+    "LICENSE",
+    "crates/shinki-emu-rfvp/THIRD_PARTY_NOTICES.md",
+    "crates/shinki-emu-rfvp/MODIFICATIONS.md",
+    "crates/na_mpeg2_decoder/NOTICE.md",
+    "crates/na_mpeg2_decoder/LICENSE-LGPL-2.1",
+    "crates/na_mpeg2_decoder/LICENSE-MPL-2.0",
+    "crates/na_wmv_player/NOTICE.md",
+    "crates/na_wmv_player/LICENSE-LGPL-2.1",
+    "crates/na_wmv_player/LICENSE-MPL-2.0"
+  ],
+  "userFiles": [
+    "save/"
+  ],
+  "settings": [],
+  "profile": {
+    "font_path": {
+      "file": "font"
+    }
+  }
+}

@@ -6934,7 +6934,7 @@ dependencies = [
 
 [[package]]
 name = "shinki-emu-rfvp"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "oboe",
@@ -6943,6 +6943,18 @@ dependencies = [
  "serde_json",
  "shinki-emu-abi",
  "shinki-emu-build 0.1.0 (git+https://github.com/Project-Shinkirou/ShinkiEMU-CoreKit?rev=35f7db403eb294afccc65f199e60c99a5656f984)",
+]
+
+[[package]]
+name = "shinki-emu-rfvp-web"
+version = "0.7.0"
+dependencies = [
+ "bytemuck",
+ "js-sys",
+ "lewton",
+ "rfvp",
+ "shinki-emu-abi",
+ "wasm-bindgen",
 ]
 
 [[package]]

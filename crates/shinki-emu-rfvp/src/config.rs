@@ -113,7 +113,7 @@ pub fn descriptor() -> Descriptor {
         header: Header::of::<Descriptor>(),
         family_id: text(b"fvp"),
         plugin_id: text(b"rfvp"),
-        version: text(b"0.6.0"),
+        version: text(env!("CARGO_PKG_VERSION").as_bytes()),
         behavior: Some(CAPABILITIES),
         formats: FORMATS.0.as_ptr(),
         format_count: FORMATS.0.len(),
